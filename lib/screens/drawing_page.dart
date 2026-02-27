@@ -1,5 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Pour le presse-papiers
+import 'package:provider/provider.dart';
+import 'package:myapp/providers/drawing_provider.dart';
+import 'package:myapp/widgets/drawing_canvas.dart';
 
 class DrawingPage extends StatelessWidget {
   final String sessionId;
@@ -8,20 +12,140 @@ class DrawingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Session: $sessionId'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            // TODO: Ajouter une boîte de dialogue de confirmation
-            Navigator.of(context).pop();
-          },
+    return ChangeNotifierProvider(
+      create: (_) => DrawingProvider(sessionId: sessionId),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Session: $sessionId'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.share),
+              onPressed: () => _showShareDialog(context, sessionId),
+              tooltip: 'Partager la session',
+            ),
+          ],
         ),
+        body: const DrawingCanvas(),
+        bottomNavigationBar: const DrawingToolbar(),
       ),
-      body: Center(
-        child: Text('Le dessin se passera ici pour la session $sessionId'),
+    );
+  }
+
+  void _showShareDialog(BuildContext context, String sessionId) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Partager la session'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min, // Pour que le contenu ne prenne que la place nécessaire
+            children: [
+              const Text("Donnez cet ID à vos amis pour qu'ils rejoignent la session :"),
+              const SizedBox(height: 16),
+              SelectableText(
+                sessionId,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: sessionId));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('ID de session copié !')),
+                );
+              },
+              child: const Text('Copier l'ID'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Fermer'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ... Le reste du code (DrawingToolbar, ColorPicker) reste identique ...
+
+class DrawingToolbar extends StatelessWidget {
+  const DrawingToolbar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = Provider.of<DrawingProvider>(context, listen: false);
+
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          const ColorPicker(),
+          Expanded(
+            child: Consumer<DrawingProvider>(
+              builder: (context, provider, child) {
+                return Slider(
+                  value: provider.selectedStrokeWidth,
+                  min: 1.0,
+                  max: 20.0,
+                  onChanged: (value) {
+                    provider.changeStrokeWidth(value);
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class ColorPicker extends StatelessWidget {
+  const ColorPicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = Provider.of<DrawingProvider>(context);
+    const List<Color> colors = [
+      Colors.black,
+      Colors.red,
+      Colors.green,
+      Colors.blue,
+      Colors.amber,
+    ];
+
+    return Row(
+      children: colors.map((color) {
+        return GestureDetector(
+          onTap: () => provider.changeColor(color),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4.0),
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: provider.selectedColor == color ? Colors.white : Colors.black26,
+                width: 2.0,
+              ),
+              boxShadow: provider.selectedColor == color
+                  ? [
+                      BoxShadow(
+                        color: color.withOpacity(0.5),
+                        blurRadius: 5.0,
+                        spreadRadius: 1.0,
+                      )
+                    ]
+                  : [],
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 }
