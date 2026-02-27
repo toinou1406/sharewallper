@@ -1,47 +1,68 @@
-# Blueprint: Application de Fond d'Écran Partagé
+# Blueprint : Application de Fond d'Écran Dessiné Collaboratif
 
 ## 1. Vue d'ensemble
 
-Cette application permet à deux utilisateurs de partager une "toile" en temps réel sur leurs appareils. La toile est composée d'une image de fond sur laquelle les deux utilisateurs peuvent dessiner simultanément. L'objectif est de créer une expérience collaborative simple, anonyme et instantanée.
+L'objectif est de créer une application permettant à plusieurs utilisateurs de partager un fond d'écran de téléphone qui est en réalité une toile de dessin collaborative. Les changements apportés par un utilisateur se reflètent en temps réel sur le fond d'écran de tous les participants.
+
+L'expérience utilisateur est divisée en deux parties :
+1.  **L'application "Éditeur" :** Une interface simple pour créer/rejoindre une session, choisir les outils de dessin, et dessiner.
+2.  **Le Service de Fond d'Écran Animé (Android) :** Un service qui tourne en arrière-plan et affiche la toile de dessin partagée comme fond d'écran principal du téléphone.
+
+---
 
 ## 2. Fonctionnalités Clés
 
 *   **Sessions Anonymes :** Pas de création de compte requise.
 *   **Création/Jonction de Session :**
     *   Un utilisateur peut créer une nouvelle session, ce qui génère un identifiant unique.
-    *   Un autre utilisateur peut rejoindre cette session à l'aide de l'identifiant (via un code, un lien ou un QR code).
-*   **Toile de Dessin Synchronisée :**
-    *   Un fond d'écran (image) est partagé entre les utilisateurs de la session.
-    *   Les utilisateurs peuvent dessiner sur l'image avec leurs doigts.
-    *   Les dessins apparaissent en temps réel sur l'appareil de l'autre utilisateur.
-*   **Outils de Dessin :**
+    *   Un autre utilisateur peut rejoindre cette session à l'aide de l'identifiant.
+*   **Toile de Dessin Synchronisée via Fond d'Écran :**
+    *   Les dessins effectués dans l'application apparaissent en temps réel sur le fond d'écran des utilisateurs participants.
+    *   Le fond d'écran se met à jour automatiquement lorsque de nouveaux dessins sont ajoutés par n'importe quel membre de la session.
+*   **Outils de Dessin (dans l'application) :**
     *   Changement de la couleur du pinceau.
     *   Changement de l'épaisseur du trait.
-    *   Gomme pour effacer des traits.
-    *   Bouton pour effacer tout le dessin.
-*   **Changement du Fond d'Écran :**
-    *   N'importe quel utilisateur de la session peut choisir une image depuis la galerie de son téléphone.
-    *   Cette image devient le nouveau fond d'écran pour les deux utilisateurs.
+    *   Bouton pour effacer tout le dessin (ce qui efface aussi le fond d'écran).
+*   **Activation du Fond d'Écran :**
+    *   Un simple bouton dans l'application pour activer et définir le service comme fond d'écran animé.
 
-## 3. Conception Technique (Plan d'Action)
+---
 
-*   **Framework :** Flutter
-*   **Backend & Synchronisation :** Firebase
-    *   **Cloud Firestore :** Pour stocker les données de la session en temps réel.
-        *   Une collection `sessions`.
-        *   Chaque document de session contiendra l'URL de l'image de fond et une sous-collection `paths` pour les traits dessinés.
-        *   Chaque trait (`path`) contiendra les points, la couleur et l'épaisseur.
-    *   **Firebase Storage :** Pour héberger les images de fond d'écran téléversées par les utilisateurs.
-*   **Navigation :** `go_router`
-    *   `/` : Écran d'accueil (créer ou rejoindre une session).
-    *   `/session/:id` : Écran de dessin.
-*   **Gestion de l'état :** `provider`
-    *   Pour gérer l'état de l'interface de dessin (couleur sélectionnée, épaisseur, etc.).
-*   **Dépendances Clés :**
-    *   `firebase_core`: Base Firebase.
-    *   `cloud_firestore`: Base de données temps réel.
-    *   `firebase_storage`: Stockage de fichiers.
-    *   `go_router`: Navigation.
-    *   `provider`: Gestion d'état.
-    *   `image_picker`: Sélectionner des images de la galerie.
-    *   `qr_flutter`: Générer des QR codes pour le partage.
+## 3. Architecture Technique
+
+*   **Framework :** Flutter.
+*   **Backend & Synchronisation :** Firebase (Cloud Firestore).
+*   **Composants Natifs (Android) :**
+    *   **`WallpaperService` :** Un service natif Android (en Kotlin) qui écoute les mises à jour de Firestore et dessine sur le canevas du fond d'écran.
+    *   **`Platform Channels` :** Un pont de communication pour que l'application Flutter puisse commander au système natif d'activer le service de fond d'écran.
+*   **Persistance de l'ID de Session :** Utilisation de `shared_preferences` pour que le service natif en arrière-plan sache quelle session écouter.
+*   **Packages Flutter :**
+    *   `cloud_firestore` : Connexion à la base de données.
+    *   `go_router` : Navigation.
+    *   `provider` : Gestion d'état.
+    *   `shared_preferences`: Stockage local simple.
+
+---
+
+## 4. Plan d'Action Actuel
+
+1.  **Étape 1 : Créer le Service de Fond d'Écran Natif (Android).**
+    *   Créer le fichier `WallpaperService.kt` dans le répertoire `android/`.
+    *   Implémenter une version de base qui affiche une couleur unie pour prouver que le service fonctionne.
+    *   Déclarer le service dans l'`AndroidManifest.xml`.
+
+2.  **Étape 2 : Mettre en Place le Pont de Communication.**
+    *   Ajouter un bouton "Activer le fond d'écran" dans l'interface Flutter (`drawing_page.dart`).
+    *   Créer un `MethodChannel` en Dart.
+    *   Implémenter la logique de réception dans `MainActivity.kt` pour lancer la demande d'activation du fond d'écran.
+
+3.  **Étape 3 : Synchroniser la Session avec le Fond d'Écran.**
+    *   Modifier l'application Flutter pour qu'elle sauvegarde l'ID de la session active dans `shared_preferences`.
+    *   Ajouter les dépendances Firebase SDK au code natif Android (`build.gradle`).
+    *   Modifier le `WallpaperService.kt` pour qu'il lise l'ID de session, se connecte à Firestore et écoute le `linesStream`.
+
+4.  **Étape 4 : Implémenter le Dessin sur le Fond d'Écran.**
+    *   Traduire la logique de dessin du `DrawingPainter` (Dart) en code natif (Kotlin) dans le `WallpaperService` pour dessiner les lignes sur le canevas du fond d'écran.
+
+5.  **Étape 5 (Future) :**
+    *   Explorer une solution pour iOS (probablement via des Widgets d'écran d'accueil avec des mises à jour périodiques).

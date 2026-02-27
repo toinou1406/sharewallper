@@ -1,28 +1,78 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart'; // Import GoRouter
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:myapp/providers/drawing_provider.dart';
 import 'package:myapp/widgets/drawing_canvas.dart';
+import 'dart:io';
 
-class DrawingPage extends StatelessWidget {
+class DrawingPage extends StatefulWidget {
   final String sessionId;
 
   const DrawingPage({super.key, required this.sessionId});
 
   @override
+  State<DrawingPage> createState() => _DrawingPageState();
+}
+
+class _DrawingPageState extends State<DrawingPage> {
+  static const platform = MethodChannel('com.example.myapp/wallpaper');
+
+  @override
+  void initState() {
+    super.initState();
+    _saveSessionId();
+  }
+
+  Future<void> _saveSessionId() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('current_session_id', widget.sessionId);
+    print('Session ID ${widget.sessionId} saved to SharedPreferences');
+  }
+
+  Future<void> _leaveSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('current_session_id'); // Efface l'ID de la session
+    if (mounted) {
+      // Navigue vers la page d'accueil et empêche le retour
+      context.go('/');
+    }
+  }
+
+  Future<void> _activateLiveWallpaper() async {
+    try {
+      await platform.invokeMethod('activate');
+    } on PlatformException catch (e) {
+      print("Failed to activate wallpaper: '${e.message}'.");
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => DrawingProvider(sessionId: sessionId),
+      create: (_) => DrawingProvider(sessionId: widget.sessionId),
       child: Consumer<DrawingProvider>(
         builder: (context, provider, child) {
           return Scaffold(
             appBar: AppBar(
-              title: Text('Session: $sessionId'),
+              title: Text('Session: ${widget.sessionId}'),
               actions: [
                 IconButton(
+                  icon: const Icon(Icons.exit_to_app),
+                  onPressed: _leaveSession,
+                  tooltip: 'Quitter la session',
+                ),
+                if (Platform.isAndroid)
+                  IconButton(
+                    icon: const Icon(Icons.wallpaper),
+                    onPressed: _activateLiveWallpaper,
+                    tooltip: 'Activer le fond d'écran',
+                  ),
+                IconButton(
                   icon: const Icon(Icons.share),
-                  onPressed: () => _showShareDialog(context, sessionId),
+                  onPressed: () => _showShareDialog(context, widget.sessionId),
                   tooltip: 'Partager la session',
                 ),
                 IconButton(
