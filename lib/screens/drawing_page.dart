@@ -1,6 +1,6 @@
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Pour le presse-papiers
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:myapp/providers/drawing_provider.dart';
 import 'package:myapp/widgets/drawing_canvas.dart';
@@ -14,19 +14,28 @@ class DrawingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => DrawingProvider(sessionId: sessionId),
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text('Session: $sessionId'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.share),
-              onPressed: () => _showShareDialog(context, sessionId),
-              tooltip: 'Partager la session',
+      child: Consumer<DrawingProvider>(
+        builder: (context, provider, child) {
+          return Scaffold(
+            appBar: AppBar(
+              title: Text('Session: $sessionId'),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.share),
+                  onPressed: () => _showShareDialog(context, sessionId),
+                  tooltip: 'Partager la session',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => provider.clearCanvas(),
+                  tooltip: 'Effacer le canevas',
+                ),
+              ],
             ),
-          ],
-        ),
-        body: const DrawingCanvas(),
-        bottomNavigationBar: const DrawingToolbar(),
+            body: const DrawingCanvas(),
+            bottomNavigationBar: const DrawingToolbar(),
+          );
+        },
       ),
     );
   }
@@ -38,7 +47,7 @@ class DrawingPage extends StatelessWidget {
         return AlertDialog(
           title: const Text('Partager la session'),
           content: Column(
-            mainAxisSize: MainAxisSize.min, // Pour que le contenu ne prenne que la place nécessaire
+            mainAxisSize: MainAxisSize.min,
             children: [
               const Text("Donnez cet ID à vos amis pour qu'ils rejoignent la session :"),
               const SizedBox(height: 16),
@@ -69,36 +78,32 @@ class DrawingPage extends StatelessWidget {
   }
 }
 
-// ... Le reste du code (DrawingToolbar, ColorPicker) reste identique ...
-
 class DrawingToolbar extends StatelessWidget {
   const DrawingToolbar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<DrawingProvider>(context, listen: false);
-
     return Padding(
       padding: const EdgeInsets.all(8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          const ColorPicker(),
-          Expanded(
-            child: Consumer<DrawingProvider>(
-              builder: (context, provider, child) {
-                return Slider(
+      child: Consumer<DrawingProvider>(
+        builder: (context, provider, child) {
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              const ColorPicker(),
+              Expanded(
+                child: Slider(
                   value: provider.selectedStrokeWidth,
                   min: 1.0,
                   max: 20.0,
                   onChanged: (value) {
                     provider.changeStrokeWidth(value);
                   },
-                );
-              },
-            ),
-          ),
-        ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -116,10 +121,12 @@ class ColorPicker extends StatelessWidget {
       Colors.green,
       Colors.blue,
       Colors.amber,
+      Colors.purple,
     ];
 
     return Row(
       children: colors.map((color) {
+        bool isSelected = provider.selectedColor == color;
         return GestureDetector(
           onTap: () => provider.changeColor(color),
           child: Container(
@@ -130,15 +137,15 @@ class ColorPicker extends StatelessWidget {
               color: color,
               shape: BoxShape.circle,
               border: Border.all(
-                color: provider.selectedColor == color ? Colors.white : Colors.black26,
+                color: isSelected ? Colors.white : Colors.black26,
                 width: 2.0,
               ),
-              boxShadow: provider.selectedColor == color
+              boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: color.withOpacity(0.5),
-                        blurRadius: 5.0,
-                        spreadRadius: 1.0,
+                        color: color.withOpacity(0.7),
+                        blurRadius: 6.0,
+                        spreadRadius: 2.0,
                       )
                     ]
                   : [],

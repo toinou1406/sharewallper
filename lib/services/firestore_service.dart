@@ -14,45 +14,43 @@ class FirestoreService {
         .collection('lines')
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        final data = doc.data();
-        final points = (data['points'] as List)
-            .map((p) => Offset(p['dx'], p['dy']))
-            .toList();
-        return DrawingLine(
-          points: points,
-          color: Color(data['color']),
-          strokeWidth: data['strokeWidth'],
-        );
-      }).toList();
+      if (snapshot.docs.isEmpty) return [];
+      return snapshot.docs.map((doc) => DrawingLine.fromFirestore(doc)).toList();
     });
   }
 
-  // Ajoute un point à la ligne actuelle ou crée une nouvelle ligne
+  // Ajoute un point à une ligne. Crée la ligne si elle n'existe pas.
   Future<void> addPoint(String sessionId, String lineId, Offset point, Color color, double strokeWidth) async {
     final lineRef = _db.collection('sessions').doc(sessionId).collection('lines').doc(lineId);
+    
+    final data = {
+      // Utilise FieldValue.arrayUnion pour ajouter un point sans conflit
+      'points': FieldValue.arrayUnion([{'dx': point.dx, 'dy': point.dy}]),
+      // Ces valeurs ne sont définies que lors du premier ajout de point
+      'color': color.value,
+      'strokeWidth': strokeWidth,
+    };
 
-    // Utilise une transaction pour gérer le cas où le document n'existe pas encore
-    return _db.runTransaction((transaction) async {
-      final snapshot = await transaction.get(lineRef);
+    // SetOptions(merge: true) crée le document s'il n'existe pas,
+    // ou fusionne les données s'il existe. Parfait pour notre cas.
+    return lineRef.set(data, SetOptions(merge: true));
+  }
 
-      if (!snapshot.exists) {
-        // La ligne n'existe pas, on la crée
-        transaction.set(lineRef, {
-          'points': [
-            {'dx': point.dx, 'dy': point.dy}
-          ],
-          'color': color.value,
-          'strokeWidth': strokeWidth,
-        });
-      } else {
-        // La ligne existe, on ajoute le point
-        transaction.update(lineRef, {
-          'points': FieldValue.arrayUnion([
-            {'dx': point.dx, 'dy': point.dy}
-          ]),
-        });
-      }
-    });
+  // Supprime toutes les lignes d'une session
+  Future<void> clearLines(String sessionId) async {
+    final linesCollection = _db.collection('sessions').doc(sessionId).collection('lines');
+    final snapshot = await linesCollection.get();
+
+    if (snapshot.docs.isEmpty) {
+      return; // Rien à supprimer
+    }
+
+    // Utilise un WriteBatch pour supprimer tous les documents en une seule opération atomique
+    final batch = _db.batch();
+    for (final doc in snapshot.docs) {
+      batch.delete(doc.reference);
+    }
+
+    return batch.commit();
   }
 }
