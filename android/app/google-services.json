@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "236576247517",
+    "project_id": "shared-drawing-board-app",
+    "storage_bucket": "shared-drawing-board-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:236576247517:android:aa0ee8922c3ab176ec1534",
+        "android_client_info": {
+          "package_name": "com.example.myapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByDeoxtTWhYkOv3j7xJrcnfaLBlN_fPq4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
