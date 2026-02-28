@@ -1,50 +1,88 @@
 
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:myapp/models/drawing_line.dart';
-import 'package:myapp/services/firestore_service.dart';
-import 'dart:math';
 
 class DrawingProvider with ChangeNotifier {
   final String sessionId;
-  final FirestoreService _firestoreService = FirestoreService();
+  late final DatabaseReference _sessionRef;
+  late final DatabaseReference _linesRef;
+  StreamSubscription<DatabaseEvent>? _linesSubscription;
 
-  DrawingProvider({required this.sessionId});
-
-  String? _currentLineId;
-  DrawingLine? _currentLocalLine;
+  List<DrawingLine> _lines = [];
+  DrawingLine? _currentLine;
   Color _selectedColor = Colors.black;
   double _selectedStrokeWidth = 5.0;
 
-  DrawingLine? get currentLocalLine => _currentLocalLine;
+  DrawingProvider({required this.sessionId}) {
+    _sessionRef = FirebaseDatabase.instance.ref('sessions/$sessionId');
+    _linesRef = _sessionRef.child('lines');
+    _listenToLines();
+  }
+
+  List<DrawingLine> get lines => _lines;
   Color get selectedColor => _selectedColor;
   double get selectedStrokeWidth => _selectedStrokeWidth;
 
-  Stream<List<DrawingLine>> get linesStream => _firestoreService.getLinesStream(sessionId);
+  void _listenToLines() {
+    _linesSubscription = _linesRef.onValue.listen((DatabaseEvent event) {
+      final data = event.snapshot.value as Map<dynamic, dynamic>?;
+      if (data == null) {
+          _lines = [];
+          notifyListeners();
+          return;
+      }
+      final newLines = data.entries.map((entry) {
+          final lineId = entry.key;
+          final lineData = entry.value as Map<dynamic, dynamic>;
+          return DrawingLine.fromMap(lineId, lineData);
+      }).toList();
+
+      _lines = newLines;
+      notifyListeners();
+    });
+  }
 
   void startDrawing(Offset startPoint) {
-    _currentLineId = _generateRandomId();
-    _currentLocalLine = DrawingLine(
+    final lineId = _linesRef.push().key; // Generate a unique ID for the line.
+    if (lineId == null) return;
+
+    _currentLine = DrawingLine(
+      id: lineId,
       points: [startPoint],
       color: _selectedColor,
       strokeWidth: _selectedStrokeWidth,
     );
     
-    _firestoreService.addPoint(sessionId, _currentLineId!, startPoint, _selectedColor, _selectedStrokeWidth);
+    // Create the line object in Firebase
+    _linesRef.child(lineId).set({
+        // ignore: deprecated_member_use
+        'color': _selectedColor.value,
+        'strokeWidth': _selectedStrokeWidth,
+        'points': { 
+            '0': {'dx': startPoint.dx, 'dy': startPoint.dy}
+        }
+    });
+
+    _lines.add(_currentLine!);
     notifyListeners();
   }
 
   void draw(Offset newPoint) {
-    if (_currentLineId == null || _currentLocalLine == null) return;
+    if (_currentLine == null) return;
 
-    _currentLocalLine!.points.add(newPoint);
-    _firestoreService.addPoint(sessionId, _currentLineId!, newPoint, _selectedColor, _selectedStrokeWidth);
+    _currentLine!.points.add(newPoint);
+    // Add the new point to the existing line in Firebase.
+    _linesRef.child(_currentLine!.id).child('points').push().set({
+        'dx': newPoint.dx,
+        'dy': newPoint.dy
+    });
     notifyListeners();
   }
 
   void endDrawing() {
-    _currentLocalLine = null;
-    _currentLineId = null;
-    notifyListeners();
+    _currentLine = null;
   }
 
   void changeColor(Color newColor) {
@@ -57,13 +95,15 @@ class DrawingProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  // Nouvelle méthode pour effacer le canevas
   Future<void> clearCanvas() async {
-    await _firestoreService.clearLines(sessionId);
-    // Le StreamBuilder s'occupera de mettre à jour l'UI automatiquement
+    // Remove all lines for this session from Firebase.
+    await _linesRef.remove();
+    // The listener will automatically clear the local list.
   }
-  
-  String _generateRandomId() {
-    return '${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(10000)}';
+
+  @override
+  void dispose() {
+    _linesSubscription?.cancel();
+    super.dispose();
   }
 }

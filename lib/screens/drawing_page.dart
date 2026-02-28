@@ -1,12 +1,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart'; // Import GoRouter
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:myapp/providers/drawing_provider.dart';
 import 'package:myapp/widgets/drawing_canvas.dart';
 import 'dart:io';
+import 'dart:developer' as developer;
 
 class DrawingPage extends StatefulWidget {
   final String sessionId;
@@ -29,14 +30,13 @@ class _DrawingPageState extends State<DrawingPage> {
   Future<void> _saveSessionId() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('current_session_id', widget.sessionId);
-    print('Session ID ${widget.sessionId} saved to SharedPreferences');
+    developer.log('Session ID ${widget.sessionId} saved to SharedPreferences', name: 'DrawingPage');
   }
 
   Future<void> _leaveSession() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('current_session_id'); // Efface l'ID de la session
+    await prefs.remove('current_session_id');
     if (mounted) {
-      // Navigue vers la page d'accueil et empêche le retour
       context.go('/');
     }
   }
@@ -45,7 +45,7 @@ class _DrawingPageState extends State<DrawingPage> {
     try {
       await platform.invokeMethod('activate');
     } on PlatformException catch (e) {
-      print("Failed to activate wallpaper: '${e.message}'.");
+      developer.log("Failed to activate wallpaper: '${e.message}'.", name: 'DrawingPage', error: e);
     }
   }
 
@@ -68,7 +68,7 @@ class _DrawingPageState extends State<DrawingPage> {
                   IconButton(
                     icon: const Icon(Icons.wallpaper),
                     onPressed: _activateLiveWallpaper,
-                    tooltip: 'Activer le fond d'écran',
+                    tooltip: 'Activer le fond d\'écran',
                   ),
                 IconButton(
                   icon: const Icon(Icons.share),
@@ -115,7 +115,7 @@ class _DrawingPageState extends State<DrawingPage> {
                   const SnackBar(content: Text('ID de session copié !')),
                 );
               },
-              child: const Text('Copier l'ID'),
+              child: const Text('Copier l\'ID'),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -193,7 +193,7 @@ class ColorPicker extends StatelessWidget {
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: color.withOpacity(0.7),
+                        color: color.withAlpha(178), // 0.7 opacity
                         blurRadius: 6.0,
                         spreadRadius: 2.0,
                       )
